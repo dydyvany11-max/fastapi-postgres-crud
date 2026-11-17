@@ -1,0 +1,174 @@
+# FastAPI PostgreSQL CRUD
+
+[![CI](https://github.com/dydyvany11-max/fastapi-postgres-crud/actions/workflows/ci.yml/badge.svg)](https://github.com/dydyvany11-max/fastapi-postgres-crud/actions/workflows/ci.yml)
+
+A containerized REST API for managing an employee directory, built with **Python 3.12,
+FastAPI, SQLAlchemy 2, Pydantic 2 and PostgreSQL 17**.
+
+This backend portfolio project demonstrates request validation, persistent storage,
+PUT/PATCH semantics, paginated reads and automated tests against an isolated PostgreSQL database.
+
+## Quick start
+
+Requires Docker with Compose (Linux containers on Windows).
+
+```sh
+git clone https://github.com/dydyvany11-max/fastapi-postgres-crud.git
+cd fastapi-postgres-crud
+docker compose up --build -d --wait
+```
+
+- [Swagger UI](http://localhost:8000/docs)
+- [ReDoc](http://localhost:8000/redoc)
+- [OpenAPI](http://localhost:8000/openapi.json)
+
+The database starts empty; missing tables are created on startup. PostgreSQL is accessible
+only within the Compose network. A named volume preserves data across container restarts.
+The API runs as a non-root user and binds to localhost.
+
+## API
+
+| Method | Endpoint | Behavior | Success |
+| --- | --- | --- | --- |
+| POST | `/employees` | Create an employee | 201, JSON and Location header |
+| GET | `/employees?offset=0&limit=20` | List employees ordered by ID | 200, JSON array |
+| GET | `/employees/{id}` | Fetch one employee | 200, JSON |
+| PUT | `/employees/{id}` | Replace editable fields | 200, JSON |
+| PATCH | `/employees/{id}` | Update supplied fields | 200, JSON |
+| DELETE | `/employees/{id}` | Delete an employee | 204, empty body |
+
+Example POST request:
+
+```json
+{
+  "name": "Alex Morgan",
+  "job_title": "Backend Developer",
+  "department": "Engineering",
+  "experience_years": 3,
+  "bio": "Develops internal APIs and backend services."
+}
+```
+
+The response also includes a generated `id` and `created_at` timestamp.
+Use **Try it out** in Swagger to exercise the complete CRUD flow.
+
+### Validation and update semantics
+
+- `name` and `job_title`: required, 1–100 characters after trimming whitespace.
+- `department`: required, 1–150 characters after trimming whitespace.
+- `experience_years`: required, a strict integer from 0 to 60.
+- `bio`: optional, nullable, up to 2,000 characters; defaults to `null`.
+- Pagination: `offset >= 0`, `1 <= limit <= 100`.
+- Invalid bodies, invalid IDs and unknown fields return **422**.
+- Missing employees return **404**, including PUT to nonexistent IDs.
+- PUT requires all required fields. Omitting `bio` resets it to `null`.
+- PATCH preserves omitted fields. `{"bio": null}` clears the biography.
+- Empty PATCH requests and `null` for required fields return **422**.
+
+### Example with curl
+
+```sh
+curl -X POST http://localhost:8000/employees \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Alex Morgan","job_title":"Backend Developer","department":"Engineering","experience_years":3}'
+
+curl http://localhost:8000/employees
+curl http://localhost:8000/employees/1
+
+curl -X PATCH http://localhost:8000/employees/1 \
+  -H 'Content-Type: application/json' -d '{"experience_years":4}'
+
+curl -X PUT http://localhost:8000/employees/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Alex Morgan","job_title":"Senior Developer","department":"Engineering","experience_years":4}'
+
+curl -i -X DELETE http://localhost:8000/employees/1
+```
+
+Replace `1` with the ID returned by POST. In PowerShell, use `curl.exe` or Swagger
+if `curl` resolves to a PowerShell alias.
+
+## Architecture
+
+```text
+HTTP client → FastAPI routes → SQLAlchemy session → PostgreSQL
+                   ↕
+           Pydantic schemas
+```
+
+Routes coordinate HTTP behavior and persistence. Schemas validate input and define the
+response contract. Models define the relational schema, including a database check on
+experience years. Each request gets a separate SQLAlchemy session, closed by its dependency.
+
+```text
+app/
+  main.py               # routes and application lifespan
+  database.py           # engine and session dependency
+  models.py             # employee table
+  schemas.py            # request/response validation
+tests/
+  conftest.py           # isolated database and HTTP client fixtures
+  test_employees.py     # CRUD, validation and error handling
+.github/workflows/
+  ci.yml                # PostgreSQL integration tests
+Dockerfile              # runtime and test build targets
+compose.yaml            # API, PostgreSQL and isolated test services
+requirements*.in        # dependency constraints
+requirements*.txt       # pinned dependencies
+```
+
+## Tests
+
+Run the API suite against a separate PostgreSQL database:
+
+```sh
+docker compose --profile test run --build --rm tests
+docker compose --profile test stop db-test
+```
+
+The 18 checks cover CRUD, PUT replacement, PATCH preservation, nullable fields,
+validation without unintended mutations, missing records and pagination.
+The test database uses temporary storage and does not share the application database volume.
+GitHub Actions runs the same containerized suite on pushes and pull requests.
+
+For a quick local check with temporary SQLite instead of PostgreSQL:
+
+```sh
+python -m venv .venv
+# Linux/macOS:
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```
+
+On Windows, replace `.venv/bin/python` with `.venv\Scripts\python.exe`.
+SQLite is used only if `DATABASE_URL` is unset. PostgreSQL test database names must
+end in `_test`; tests recreate tables and must never point at valuable data.
+
+## Configuration and operations
+
+Defaults work without `.env`. To customize them, copy `.env.example` to `.env`
+before first startup:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `API_PORT` | `8000` | Local API port |
+| `POSTGRES_PASSWORD` | `employeeapi_local_password` | Local development database password |
+
+Use letters, digits and underscores for the password: Compose embeds it in the connection URL.
+Changing `.env` does not change credentials in an existing database volume.
+The application receives its full SQLAlchemy connection URL via `DATABASE_URL`.
+
+```sh
+docker compose logs -f api
+docker compose ps
+docker compose down
+```
+
+`down` preserves data. `docker compose down -v` permanently deletes the database volume.
+
+## Scope and tradeoffs
+
+The service uses synchronous SQLAlchemy sessions. `create_all` creates missing tables;
+existing schema changes require migrations. Authentication, authorization and production
+deployment configuration are outside the current scope. Before deploying, add migrations,
+access control and environment-specific secret management.

@@ -1,0 +1,63 @@
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://employeeapi:${POSTGRES_PASSWORD:-employeeapi_local_password}@db:5432/employeeapi
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: employeeapi
+      POSTGRES_USER: employeeapi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-employeeapi_local_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U employeeapi -d employeeapi"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  db-test:
+    image: postgres:17-bookworm
+    profiles: [test]
+    environment:
+      POSTGRES_DB: employeeapi_test
+      POSTGRES_USER: employeeapi
+      POSTGRES_PASSWORD: test_password
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U employeeapi -d employeeapi_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    build:
+      context: .
+      target: test
+    profiles: [test]
+    environment:
+      DATABASE_URL: postgresql+psycopg://employeeapi:test_password@db-test:5432/employeeapi_test
+    depends_on:
+      db-test:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

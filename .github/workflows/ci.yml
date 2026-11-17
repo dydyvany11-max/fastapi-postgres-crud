@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run API tests with PostgreSQL
+        run: docker compose --profile test run --build --rm tests
+      - name: Show database logs on failure
+        if: failure()
+        run: docker compose --profile test logs db-test
+      - name: Clean up test services
+        if: always()
+        run: docker compose --profile test down -v
