@@ -153,10 +153,10 @@ docker compose --profile test run --build --rm tests
 docker compose --profile test stop db-test
 ```
 
-The 18 checks cover CRUD, PUT replacement, PATCH preservation, nullable fields,
-validation without unintended mutations, missing records and pagination.
+Unit tests validate schemas, update semantics and error handling with mocked sessions.
+API tests cover CRUD, search, departments, statistics, health and validation using an isolated database.
 The test database uses temporary storage and does not share the application database volume.
-GitHub Actions runs the same containerized suite on pushes and pull requests.
+GitHub Actions runs the suite against a PostgreSQL service on pushes and pull requests.
 
 For a quick local check with temporary SQLite instead of PostgreSQL:
 
@@ -170,6 +170,28 @@ python -m venv .venv
 On Windows, replace `.venv/bin/python` with `.venv\Scripts\python.exe`.
 SQLite is used only if `DATABASE_URL` is unset. PostgreSQL test database names must
 end in `_test`; tests recreate tables and must never point at valuable data.
+
+### Allure statistics and detailed results
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -c pytest.ini --alluredir allure-results --clean-alluredir --cov=app --cov-report=term-missing
+npx --yes allure-commandline@2.46.2 generate allure-results --clean --single-file -o allure-report
+```
+
+Report generation requires Node.js/npm and Java 21 (configured automatically in CI).
+Open `allure-report/index.html` directly in a browser. The standalone HTML includes
+pass/fail counts, durations, test suites, parameters, assertion failures and HTTP request/response
+attachments from the API tests. These attachments use synthetic data from the disposable test database.
+
+To run only unit tests: `python -m pytest -m unit --alluredir allure-results --clean-alluredir`.
+To run only API tests: `python -m pytest -m api --alluredir allure-results --clean-alluredir`.
+
+After a GitHub Actions run, open **Actions > CI > the run > Artifacts** and download
+`allure-report-<run number>`. Unzip it and open `allure-report/index.html`.
+The artifact also contains raw Allure JSON and `coverage.xml`; reports are retained for 30 days.
+Reports are generated even if tests fail. Test failure still marks the CI run as failed.
+Historical trends require retaining previous runs' history and are not configured here.
 
 ## Load testing with Locust
 

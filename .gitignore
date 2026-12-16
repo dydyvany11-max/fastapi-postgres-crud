@@ -4,3 +4,9 @@ __pycache__/
 .pytest_cache/
 *.pyc
 *.db
+.coverage
+coverage.xml
+htmlcov/
+allure-results/
+allure-report/
+test-results/

@@ -1,5 +1,7 @@
 import pytest
 
+pytestmark = pytest.mark.api
+
 
 def test_full_crud(client, employee_data):
     response = client.post("/employees", json=employee_data)

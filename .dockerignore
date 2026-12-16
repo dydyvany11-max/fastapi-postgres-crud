@@ -5,3 +5,8 @@ __pycache__
 .pytest_cache
 .env
 *.db
+allure-results
+allure-report
+test-results
+htmlcov
+.coverage

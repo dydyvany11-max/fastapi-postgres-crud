@@ -9,18 +9,52 @@ permissions:
   contents: read
 
 jobs:
-  integration-tests:
+  tests-and-allure:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: employeeapi_test
+          POSTGRES_USER: employeeapi
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U employeeapi -d employeeapi_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://employeeapi:test_password@localhost:5432/employeeapi_test
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Run API tests with PostgreSQL
-        run: docker compose --profile test run --build --rm tests
-      - name: Show database logs on failure
-        if: failure()
-        run: docker compose --profile test logs db-test
-      - name: Clean up test services
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Unit and API tests with PostgreSQL
+        run: >-
+          python -m pytest -c pytest.ini -q --strict-markers --alluredir allure-results --clean-alluredir
+          --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
+      - name: Generate standalone Allure report
         if: always()
-        run: docker compose --profile test down -v
+        run: npx --yes allure-commandline@2.46.2 generate allure-results --clean --single-file -o allure-report
+      - name: Upload Allure report, raw results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ github.run_number }}
+          path: |
+            allure-report/
+            allure-results/
+            coverage.xml
+          retention-days: 30
