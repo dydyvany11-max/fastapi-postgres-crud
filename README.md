@@ -171,6 +171,33 @@ On Windows, replace `.venv/bin/python` with `.venv\Scripts\python.exe`.
 SQLite is used only if `DATABASE_URL` is unset. PostgreSQL test database names must
 end in `_test`; tests recreate tables and must never point at valuable data.
 
+## Load testing with Locust
+
+`locustfile.py` exercises all 10 operations: directory browsing and a full create/read/
+replace/patch/delete lifecycle. It creates synthetic records and deletes only its own records.
+It groups dynamic employee URLs in the report and waits 1–3 seconds between tasks.
+
+Run the load generator on your computer against your own deployed API:
+
+```sh
+python -m pip install -r requirements-load.txt
+python -m locust --host https://YOUR-APP.onrender.com
+```
+
+Open http://localhost:8089 and start with 5 users and a spawn rate of 1 user per second.
+Watch requests/second, failures, and response-time percentiles (especially p95).
+The API itself stays on Render; the load generator does not require Docker.
+Wake the Free service by opening `/docs` before measuring steady-state performance.
+Measurements on Free instances reflect that hosting tier's limits.
+
+For a bounded 60-second run with an HTML report:
+
+```sh
+python -m locust --host https://YOUR-APP.onrender.com --headless -u 5 -r 1 -t 60s --html work/load-report.html
+```
+
+Create the `work` directory first. See the [Locust quick start](https://docs.locust.io/en/stable/quickstart.html).
+
 ## Configuration and operations
 
 Defaults work without `.env`. To customize them, copy `.env.example` to `.env`
