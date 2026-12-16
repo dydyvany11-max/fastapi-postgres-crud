@@ -8,6 +8,24 @@ FastAPI, SQLAlchemy 2, Pydantic 2 and PostgreSQL 17**.
 This backend portfolio project demonstrates request validation, persistent storage,
 PUT/PATCH semantics, paginated reads and automated tests against an isolated PostgreSQL database.
 
+## Public deployment on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/dydyvany11-max/fastapi-postgres-crud)
+
+The included `render.yaml` provisions a Free Docker web service and a Free PostgreSQL
+database in Frankfurt, connects them over the internal network, and uses `/health`
+for readiness. Sign in to Render, click the button, and confirm the Blueprint deployment.
+Once the service is Live, open its assigned HTTPS URL followed by `/docs` and share that
+Swagger link with your tester. No local Docker installation is needed for hosted testing.
+
+Render supplies `DATABASE_URL` automatically; standard PostgreSQL URLs are converted to
+the SQLAlchemy psycopg driver. The container listens on Render's `PORT` environment variable.
+Use only sample employee data in this public demo: its CRUD operations are unauthenticated.
+
+Free Render PostgreSQL databases expire after 30 days. Free web services sleep after
+15 idle minutes and can take around a minute to wake up on the next request.
+See [Render's free-tier limits](https://render.com/docs/free).
+
 ## Quick start
 
 Requires Docker with Compose (Linux containers on Windows).
@@ -36,6 +54,15 @@ The API runs as a non-root user and binds to localhost.
 | PUT | `/employees/{id}` | Replace editable fields | 200, JSON |
 | PATCH | `/employees/{id}` | Update supplied fields | 200, JSON |
 | DELETE | `/employees/{id}` | Delete an employee | 204, empty body |
+| GET | `/employees/search?q=alex&department=Engineering` | Search name or job title, optionally filter by department | 200, JSON array |
+| GET | `/departments` | List departments with employee counts | 200, JSON array |
+| GET | `/statistics` | Employee count, department count and average experience | 200, JSON |
+| GET | `/health` | Check API and database connectivity | 200, JSON; 503 if database unavailable |
+
+There are **10 API operations**, excluding generated Swagger, ReDoc and OpenAPI routes.
+Search is case-insensitive, treats `%` and `_` as literal characters, and supports
+the same `offset` and `limit` pagination as the employee list. Department filtering is exact.
+Statistics return zero counts and an average of `0.0` for an empty directory.
 
 Example POST request:
 

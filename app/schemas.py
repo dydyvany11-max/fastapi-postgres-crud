@@ -43,3 +43,19 @@ class EmployeeRead(EmployeeWrite):
 
     id: int
     created_at: datetime
+
+
+class DepartmentRead(BaseModel):
+    name: str
+    employee_count: int
+
+
+class EmployeeStats(BaseModel):
+    total_employees: int
+    total_departments: int
+    average_experience_years: float
+
+
+class HealthRead(BaseModel):
+    status: str
+    database: str
